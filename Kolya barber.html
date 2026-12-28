@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kolya Barber</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#08213b;--cream:#eae0c8;--card:#10304f;--line:rgba(234,224,200,.18);--muted:rgba(234,224,200,.68)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--cream)}
+body{font:500 15px/1.4 Montserrat,-apple-system,"Segoe UI",Roboto,sans-serif;font-style:normal;padding:0 16px calc(110px + env(safe-area-inset-bottom))}
+.wrap{max-width:460px;margin:0 auto}
+header{padding:28px 0 22px;text-align:center}
+h1{font-weight:900;text-transform:uppercase;line-height:1}
+h1 b{display:block;font-weight:900;font-size:52px;letter-spacing:.06em;margin-right:-.06em}
+h1 span{display:flex;align-items:center;gap:12px;margin-top:8px;font-size:17px;font-weight:800;letter-spacing:.5em}
+h1 span::before,h1 span::after{content:"";flex:1;height:3px;background:var(--cream);border-radius:2px}
+h1 span::after{margin-left:-.5em}
+nav{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-radius:12px;padding:4px;gap:4px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+nav button{padding:9px 4px;border-radius:9px;font-size:13px;font-weight:700}
+nav button.on{background:var(--cream);color:var(--bg);font-weight:600}
+h2{font-size:16px;font-weight:800;margin:22px 0 10px}
+.list{display:grid;gap:8px}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.opt small{display:block;color:var(--muted)}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chip{padding:10px 4px;border:1px solid var(--line);border-radius:12px;background:var(--card);text-align:center}
+.on.opt,.on.chip{background:var(--cream);color:var(--bg);border-color:var(--cream);font-weight:600}
+.on small{color:var(--bg)}
+.days{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.days .chip{min-width:58px;flex:0 0 auto}
+.days b{display:block;font-size:19px}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.chip:disabled{opacity:.35;text-decoration:line-through;cursor:default;background:transparent}
+.hint{font-size:13px;color:var(--muted);margin-top:8px}
+input{width:100%;font:inherit;font-size:16px;color:var(--cream);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;outline:none}
+input:focus{border-color:var(--cream)}
+input::placeholder{color:var(--muted)}
+.err{font-size:14px;border-left:3px solid var(--cream);padding:6px 10px;margin-top:4px}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.primary{font-weight:800;display:block;width:100%;max-width:460px;margin:0 auto;padding:14px;border-radius:12px;background:var(--cream);color:var(--bg)}
+.primary:disabled{opacity:.4}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.bk{display:flex;gap:12px;align-items:flex-start}
+.bk time{font-size:17px;font-weight:800;min-width:54px}
+.bk div{flex:1;min-width:0;overflow-wrap:anywhere}
+.bk small{display:block;color:var(--muted)}
+.ghost{border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:13px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.stats b{display:block;font-size:22px;font-weight:800}
+b,strong{font-weight:800}
+.chip{font-weight:700}
+.done{text-align:center;padding:36px 18px;margin-top:18px}
+.done h2{font-size:22px;margin-top:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1 lang="en"><b>Kolya</b><span>Barber</span></h1></header>
+  <nav>
+    <button data-tab="book">Запис</button>
+    <button data-tab="mine">Мої записи</button>
+    <button data-tab="admin">Адмін</button>
+  </nav>
+  <main id="view"></main>
+</div>
+<div class="bar" id="bar"><button class="primary" id="go"></button></div>
+
+<script>
+/* ===== Налаштування салону: міняйте тут ===== */
+const SERVICES=[
+ {id:'cut',name:'Чоловіча стрижка',min:60,price:450},
+ {id:'beard',name:'Борода',min:30,price:250},
+ {id:'combo',name:'Стрижка + борода',min:90,price:650},
+ {id:'kid',name:'Дитяча стрижка',min:30,price:300}];
+const OPEN=10*60, CLOSE=20*60, STEP=30, DAYS=7;
+
+/* ===== Telegram ===== */
+const tg=window.Telegram&&window.Telegram.WebApp;
+const inTg=!!(tg&&tg.platform&&tg.platform!=='unknown');
+const safe=f=>{try{f()}catch(e){}};
+const tgUser=inTg&&tg.initDataUnsafe?tg.initDataUnsafe.user:null;
+const haptic=t=>inTg&&safe(()=>tg.HapticFeedback.notificationOccurred(t));
+
+/* ===== Дані (у демо — лише в цьому браузері) ===== */
+const KEY='kolya-barber-demo-v1';
+let db={added:[],removed:[]};
+safe(()=>{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.added&&s.removed)db=s});
+const save=()=>safe(()=>localStorage.setItem(KEY,JSON.stringify(db)));
+
+const pad=n=>String(n).padStart(2,'0');
+const hm=m=>pad(Math.floor(m/60))+':'+pad(m%60);
+const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const days=()=>Array.from({length:DAYS},(_,i)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+i);return d});
+const svc=id=>SERVICES.find(s=>s.id===id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* Вигадані клієнти, однакові при кожному відкритті */
+const NAMES=['Іван К.','Петро М.','Сергій Л.','Тарас Б.','Юрій С.','Денис В.','Роман Г.','Назар П.','Віктор Д.','Богдан Ш.','Артем Ч.','Павло Р.'];
+function demo(date){
+  let seed=[...date].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
+  const rnd=n=>{seed=(seed*1664525+1013904223)>>>0;return Math.floor(seed/4294967296*n)};
+  const out=[];
+  let t=OPEN+rnd(3)*STEP, i=0;
+  while(t<CLOSE){
+    const s=SERVICES[rnd(SERVICES.length)];
+    if(t+s.min>CLOSE)break;
+    const n=rnd(NAMES.length);
+    out.push({id:`d-${date}-${i++}`,date,start:t,service:s.id,name:NAMES[n],phone:'+38 (000) 000-00-'+pad(n+1),demo:true});
+    t+=s.min+(1+rnd(5))*STEP;
+  }
+  return out;
+}
+const bookings=date=>demo(date).concat(db.added.filter(b=>b.date===date))
+  .filter(b=>!db.removed.includes(b.id)).sort((a,b)=>a.start-b.start);
+const dur=b=>b.service?svc(b.service).min:STEP;
+function free(date,start,min){
+  const now=new Date();
+  if(start+min>CLOSE)return false;
+  if(date===dkey(now)&&start<=now.getHours()*60+now.getMinutes())return false;
+  return !bookings(date).some(b=>start<b.start+dur(b)&&b.start<start+min);
+}
+
+/* ===== Стан і екрани ===== */
+const st={tab:'book',service:'cut',date:dkey(new Date()),time:null,
+  name:tgUser?tgUser.first_name:'',phone:'',done:null,err:'',aDate:dkey(new Date()),confirm:null};
+// якщо на сьогодні вільного часу вже немає, відкриваємо завтра
+if(![...Array((CLOSE-OPEN)/STEP)].some((_,i)=>free(st.date,OPEN+i*STEP,60)))st.date=dkey(days()[1]);
+
+const view=document.getElementById('view'), go=document.getElementById('go'), bar=document.getElementById('bar');
+const fmt=k=>new Date(k+'T12:00').toLocaleDateString('uk-UA',{weekday:'short',day:'numeric',month:'long'});
+const dayStrip=(sel,act)=>'<div class="days">'+days().map(d=>{const k=dkey(d);return `<button class="chip ${k===sel?'on':''}" data-a="${act}" data-v="${k}"><small>${d.toLocaleDateString('uk-UA',{weekday:'short'})}</small><b>${d.getDate()}</b></button>`}).join('')+'</div>';
+
+function bookView(){
+  if(st.done){const b=st.done,s=svc(b.service);
+    return `<div class="card done"><h2>Ви записані ✓</h2><p>${esc(s.name)}<br>${fmt(b.date)} о ${hm(b.start)}<br>${s.price} грн</p><p class="hint">Це демо: запис збережено лише на вашому пристрої.</p></div>`}
+  const s=svc(st.service);
+  let slots='';
+  for(let t=OPEN;t<CLOSE;t+=STEP){
+    const ok=free(st.date,t,s.min);
+    slots+=`<button class="chip ${st.time===t?'on':''}" data-a="time" data-v="${t}" ${ok?'':'disabled'}>${hm(t)}</button>`;
+  }
+  return `<h2>Послуга</h2><div class="list">${SERVICES.map(x=>`<button class="opt ${x.id===st.service?'on':''}" data-a="service" data-v="${x.id}"><span>${x.name}<small>${x.min} хв</small></span><b>${x.price} грн</b></button>`).join('')}</div>
+  <h2>День</h2>${dayStrip(st.date,'date')}
+  <h2>Час</h2><div class="slots">${slots}</div><p class="hint">Закреслений час зайнятий, минув або його замало для цієї послуги.</p>
+  <h2>Ваші дані</h2>
+  <input id="name" placeholder="Ім’я" maxlength="40" autocomplete="name" value="${esc(st.name)}">
+  <input id="phone" placeholder="Телефон, напр. 0XX XXX XX XX" type="tel" maxlength="20" autocomplete="tel" value="${esc(st.phone)}">
+  ${st.err?`<p class="err">${st.err}</p>`:''}`;
+}
+
+const cancelBtn=id=>`<button class="ghost" data-a="cancel" data-v="${id}">${st.confirm===id?'Точно?':'Скасувати'}</button>`;
+
+function mineView(){
+  const today=dkey(new Date());
+  const list=db.added.filter(b=>b.mine&&b.date>=today&&!db.removed.includes(b.id)).sort((a,b)=>(a.date+hm(a.start)).localeCompare(b.date+hm(b.start)));
+  return '<h2>Мої записи</h2>'+(list.length?'<div class="list">'+list.map(b=>`<div class="card bk"><time>${hm(b.start)}</time><div>${esc(svc(b.service).name)}<small>${fmt(b.date)}</small></div>${cancelBtn(b.id)}</div>`).join('')+'</div>':'<p class="hint">Поки що записів немає.</p>');
+}
+
+function adminView(){
+  const all=bookings(st.aDate), clients=all.filter(b=>b.service);
+  const sum=clients.reduce((a,b)=>a+svc(b.service).price,0);
+  let opts='';
+  for(let t=OPEN;t<CLOSE;t+=STEP) if(free(st.aDate,t,STEP)) opts+=`<button class="chip" data-a="block" data-v="${t}">${hm(t)}</button>`;
+  return `<p class="hint">У справжній версії цю вкладку бачить лише власник.</p>
+  <h2>День</h2>${dayStrip(st.aDate,'aDate')}
+  <div class="stats"><div class="card"><b>${clients.length}</b>записів за день</div><div class="card"><b>${sum} грн</b>очікувана каса</div></div>
+  <h2>Розклад</h2><div class="list">${all.map(b=>`<div class="card bk"><time>${hm(b.start)}</time><div>${b.service?`${esc(b.name)}<small>${svc(b.service).name}, ${dur(b)} хв</small><small>${esc(b.phone)}</small>`:'Час закрито<small>перерва</small>'}</div>${cancelBtn(b.id)}</div>`).join('')||'<p class="hint">Записів немає.</p>'}</div>
+  <h2>Закрити вільний час</h2><div class="slots">${opts||'<p class="hint">Вільного часу немає.</p>'}</div>
+  <h2>Демо</h2><button class="ghost" data-a="reset">Повернути початкові дані</button>`;
+}
+
+function render(){
+  const y=window.scrollY, strip=[...view.querySelectorAll('.days')].map(e=>e.scrollLeft);
+  view.innerHTML=st.tab==='book'?bookView():st.tab==='mine'?mineView():adminView();
+  view.querySelectorAll('.days').forEach((e,i)=>e.scrollLeft=strip[i]||0);
+  window.scrollTo(0,y);
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===st.tab));
+  button();
+}
+
+function button(){
+  const show=st.tab==='book';
+  const text=st.done?'Записатися ще раз':st.time===null?'Оберіть час':`Записатися на ${hm(st.time)} · ${svc(st.service).price} грн`;
+  const active=!!st.done||st.time!==null;
+  if(inTg&&tg.MainButton){
+    bar.hidden=true;
+    safe(()=>tg.MainButton.setParams({text,color:'#eae0c8',text_color:'#08213b',is_active:active,is_visible:show}));
+  }else{
+    bar.hidden=!show; go.textContent=text; go.disabled=!active;
+  }
+}
+
+function submit(){
+  if(st.done){st.done=null;render();window.scrollTo(0,0);return}
+  if(st.time===null)return;
+  const digits=st.phone.replace(/\D/g,'');
+  if(!st.name.trim()||digits.length<10||digits.length>12){
+    st.err='Вкажіть ім’я та номер телефону (10–12 цифр).';haptic('error');render();
+    view.querySelector('.err').scrollIntoView({block:'center'});return}
+  if(!free(st.date,st.time,svc(st.service).min)){st.err='Цей час щойно зайняли, оберіть інший.';st.time=null;render();return}
+  const b={id:'u-'+Date.now(),date:st.date,start:st.time,service:st.service,name:st.name.trim(),phone:st.phone.trim(),mine:true};
+  db.added.push(b);save();st.done=b;st.time=null;st.err='';haptic('success');render();window.scrollTo(0,0);
+}
+
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.tab=b.dataset.tab;st.confirm=null;render();window.scrollTo(0,0)};
+view.addEventListener('input',e=>{if(e.target.id==='name')st.name=e.target.value;if(e.target.id==='phone')st.phone=e.target.value});
+view.addEventListener('click',e=>{
+  const el=e.target.closest('[data-a]');if(!el||el.disabled)return;
+  const a=el.dataset.a,v=el.dataset.v;
+  if(a!=='cancel')st.confirm=null;
+  if(a==='service'||a==='date'){st[a]=v;st.time=null;st.err=''}
+  else if(a==='time'){st.time=+v;st.err=''}
+  else if(a==='aDate')st[a]=v;
+  else if(a==='cancel'){if(st.confirm===v){db.removed.push(v);save();st.confirm=null}else st.confirm=v}
+  else if(a==='block'){db.added.push({id:'x-'+Date.now(),date:st.aDate,start:+v,service:null});save()}
+  else if(a==='reset'){db={added:[],removed:[]};save()}
+  render();
+});
+go.onclick=submit;
+
+if(inTg){safe(()=>{tg.ready();tg.expand()});safe(()=>tg.setHeaderColor('#08213b'));safe(()=>tg.setBackgroundColor('#08213b'));safe(()=>tg.MainButton.onClick(submit))}
+render();
+</script>
+</body>
+</html>
